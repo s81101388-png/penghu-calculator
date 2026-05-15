@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AICOORD 澎湖畢業旅行・行程計算器</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#ffffff; --ink:#1f2937; --muted:#6b7280;
+    --accent:#0ea5e9; --accent2:#0369a1;
+    --ok:#10b981; --warn:#f59e0b; --bad:#ef4444;
+    --line:#e5e7eb;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:linear-gradient(135deg,#0ea5e9,#0369a1);color:#fff;padding:20px 24px}
+  header h1{margin:0;font-size:1.4rem}
+  header p{margin:4px 0 0;font-size:.85rem;opacity:.9}
+  .wrap{max-width:1100px;margin:0 auto;padding:16px}
+
+  /* Sticky summary */
+  .summary{
+    position:sticky;top:0;z-index:50;background:#ffffffee;backdrop-filter:blur(6px);
+    border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0 20px;
+    box-shadow:0 4px 16px rgba(0,0,0,.05);
+  }
+  .summary-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .stat{background:var(--bg);border-radius:10px;padding:10px 12px;border:1px solid var(--line)}
+  .stat .label{font-size:.78rem;color:var(--muted)}
+  .stat .value{font-size:1.25rem;font-weight:700;margin-top:2px}
+  .stat .bar{height:6px;background:#e5e7eb;border-radius:99px;margin-top:8px;overflow:hidden}
+  .stat .bar > span{display:block;height:100%;background:var(--ok);transition:width .3s, background .3s}
+  .stat.over .bar > span{background:var(--bad)}
+  .stat .sub{font-size:.72rem;color:var(--muted);margin-top:4px}
+  .stat.over .value{color:var(--bad)}
+
+  .budget-switch{display:flex;gap:8px;margin-top:10px;align-items:center;font-size:.85rem;flex-wrap:wrap}
+  .budget-switch label{cursor:pointer;background:#eef2f7;padding:6px 10px;border-radius:8px;border:1px solid transparent}
+  .budget-switch input{display:none}
+  .budget-switch input:checked + label{background:var(--accent);color:#fff;border-color:var(--accent2)}
+
+  .reset-btn{margin-left:auto;background:#f1f5f9;border:1px solid var(--line);color:var(--ink);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:.85rem}
+  .reset-btn:hover{background:#e2e8f0}
+
+  /* Sections */
+  section{background:var(--card);border-radius:14px;padding:16px;margin-bottom:18px;border:1px solid var(--line)}
+  section h2{margin:0 0 4px;font-size:1.05rem;display:flex;align-items:center;gap:8px}
+  section .hint{font-size:.8rem;color:var(--muted);margin-bottom:12px}
+  .pill{font-size:.72rem;background:#eef2f7;color:#334155;padding:2px 8px;border-radius:99px;font-weight:500}
+  .pill.ok{background:#d1fae5;color:#065f46}
+  .pill.bad{background:#fee2e2;color:#991b1b}
+
+  /* Option grids */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+  .opt{
+    background:#fafbfc;border:2px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;
+    display:flex;flex-direction:column;gap:4px;transition:all .15s;position:relative;
+  }
+  .opt:hover{border-color:#cbd5e1;background:#fff}
+  .opt.selected{border-color:var(--accent);background:#ecfeff;box-shadow:0 2px 8px rgba(14,165,233,.15)}
+  .opt.disabled{opacity:.4;cursor:not-allowed}
+  .opt .code{font-size:.75rem;color:var(--muted);font-weight:600}
+  .opt .name{font-weight:600;font-size:.93rem;line-height:1.3}
+  .opt .meta{display:flex;gap:10px;font-size:.78rem;margin-top:4px;flex-wrap:wrap}
+  .opt .meta span{white-space:nowrap}
+  .opt .tag{font-size:.85rem;margin-top:2px}
+  .opt .badge{
+    position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;
+    width:22px;height:22px;border-radius:50%;display:none;align-items:center;justify-content:center;
+    font-size:.75rem;font-weight:700;
+  }
+  .opt.selected .badge{display:flex}
+  .opt .count-ctrl{display:flex;gap:4px;align-items:center;margin-top:6px}
+  .opt .count-ctrl button{
+    width:24px;height:24px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:700;
+  }
+  .opt .count-ctrl span{min-width:20px;text-align:center;font-weight:600}
+
+  .fun-slider{margin-top:8px;display:flex;align-items:center;gap:6px}
+  .fun-slider label{font-size:.75rem;color:var(--muted)}
+  .fun-slider input{flex:1}
+  .fun-slider .val{font-weight:600;min-width:24px;text-align:right;font-size:.85rem}
+
+  /* Schedule */
+  .schedule{display:grid;grid-template-columns:80px repeat(3,1fr);gap:6px;font-size:.85rem;margin-top:12px}
+  .schedule .h{font-weight:700;background:#f1f5f9;padding:6px;border-radius:6px;text-align:center}
+  .schedule .cell{background:#fafbfc;border:1px solid var(--line);border-radius:6px;padding:6px;min-height:40px;text-align:center}
+  .schedule .cell.fixed{background:#f3f4f6;color:var(--muted);font-style:italic}
+  .schedule .cell.filled{background:#ecfeff;border-color:var(--accent)}
+  .schedule .cell.span2{background:#dbeafe;border-color:#3b82f6}
+
+  /* Errors */
+  .errors{margin-top:10px}
+  .err{background:#fef3c7;border:1px solid #fde68a;color:#92400e;padding:8px 12px;border-radius:8px;font-size:.85rem;margin-bottom:6px}
+  .err.bad{background:#fee2e2;border-color:#fecaca;color:#991b1b}
+  .err.ok{background:#d1fae5;border-color:#a7f3d0;color:#065f46}
+
+  footer{text-align:center;font-size:.75rem;color:var(--muted);padding:20px}
+
+  @media (max-width:600px){
+    .summary-row{grid-template-columns:1fr}
+    .grid{grid-template-columns:1fr}
+    .schedule{grid-template-columns:60px repeat(3,1fr);font-size:.75rem}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏝️ AICOORD 澎湖畢業旅行・行程計算器</h1>
+  <p>三天兩夜・三向度試算（費用 💰 / 碳排 🌍 / 爽度 😎）</p>
+</header>
+
+<div class="wrap">
+
+  <!-- Sticky summary -->
+  <div class="summary">
+    <div class="summary-row">
+      <div class="stat" id="stat-price">
+        <div class="label">💰 總費用（每人）</div>
+        <div class="value"><span id="v-price">0</span> 元</div>
+        <div class="bar"><span id="bar-price"></span></div>
+        <div class="sub">預算上限：<span id="limit-price">20,000</span> 元</div>
+      </div>
+      <div class="stat" id="stat-carbon">
+        <div class="label">🌍 總碳排</div>
+        <div class="value"><span id="v-carbon">0</span> kg CO₂e</div>
+        <div class="bar"><span id="bar-carbon"></span></div>
+        <div class="sub">碳預算：<span id="limit-carbon">200</span> kg</div>
+      </div>
+      <div class="stat">
+        <div class="label">😎 平均爽度</div>
+        <div class="value"><span id="v-fun">0.0</span> / 10</div>
+        <div class="bar"><span id="bar-fun" style="background:#f59e0b"></span></div>
+        <div class="sub">選了 <span id="v-count">0</span> 個項目</div>
+      </div>
+    </div>
+    <div class="budget-switch">
+      <span style="font-weight:600">預算版本：</span>
+      <input type="radio" name="budget" id="b-loose" value="loose" checked><label for="b-loose">寬鬆版（20,000 元 / 200 kg）</label>
+      <input type="radio" name="budget" id="b-tight" value="tight"><label for="b-tight">緊縮版（15,000 元 / 150 kg）</label>
+      <button class="reset-btn" id="reset-btn">🔄 全部重置</button>
+    </div>
+    <div class="errors" id="errors"></div>
+  </div>
+
+  <!-- 交通 -->
+  <section>
+    <h2>🚄 交通 <span class="pill" id="pill-A">必選 1 項</span></h2>
+    <div class="hint">整趟用同一個方案，涵蓋去回</div>
+    <div class="grid" id="grid-A"></div>
+  </section>
+
+  <!-- 住宿 -->
+  <section>
+    <h2>🏨 住宿 <span class="pill" id="pill-B">必選 1 項</span></h2>
+    <div class="hint">2 晚同地</div>
+    <div class="grid" id="grid-B"></div>
+  </section>
+
+  <!-- 餐食 -->
+  <section>
+    <h2>🍱 餐食 <span class="pill" id="pill-C">必選 1 項</span></h2>
+    <div class="hint">涵蓋全程 7 餐</div>
+    <div class="grid" id="grid-C"></div>
+  </section>
+
+  <!-- 白天 -->
+  <section>
+    <h2>🌞 白天活動 <span class="pill" id="pill-D">需排滿 4 個時段</span></h2>
+    <div class="hint">D1 跳島佔整天（= 2 個時段）；其他活動各佔 1 個時段</div>
+    <div class="grid" id="grid-D"></div>
+  </section>
+
+  <!-- 夜間 -->
+  <section>
+    <h2>🌜 夜間活動 <span class="pill" id="pill-N">需選 2 個</span></h2>
+    <div class="hint">兩個晚上各 1 個</div>
+    <div class="grid" id="grid-N"></div>
+  </section>
+
+  <!-- 補救 -->
+  <section>
+    <h2>➕ 環境補救（碳補救）<span class="pill">可選 0–2 項</span></h2>
+    <div class="hint">💭 思考點：花錢買補救，跟自己做負碳活動（D8 淨灘 / D9 農事），哪個算真的減碳？</div>
+    <div class="grid" id="grid-X"></div>
+  </section>
+
+  <!-- Schedule preview -->
+  <section>
+    <h2>🗓️ 行程表預覽</h2>
+    <div class="schedule" id="schedule">
+      <div></div>
+      <div class="h">Day 1</div><div class="h">Day 2</div><div class="h">Day 3</div>
+      <div class="h">上午</div>
+      <div class="cell fixed">中午出發<br>（含交通）</div>
+      <div class="cell" id="s-d2-am">—</div>
+      <div class="cell" id="s-d3-am">—</div>
+      <div class="h">下午</div>
+      <div class="cell" id="s-d1-pm">—</div>
+      <div class="cell" id="s-d2-pm">—</div>
+      <div class="cell fixed">中午回程</div>
+      <div class="h">晚上</div>
+      <div class="cell" id="s-d1-ev">—</div>
+      <div class="cell" id="s-d2-ev">—</div>
+      <div class="cell fixed">已到家</div>
+    </div>
+  </section>
+
+</div>
+
+<footer>© AICOORD・第一堂課教材包 v4（澎湖版）・學生試算工具</footer>
+
+<script>
+const DATA = {
+  A: [
+    {id:'A1', name:'直飛澎湖（松山／高雄來回）', price:4500, carbon:200, fun:8, tag:'🌐'},
+    {id:'A2', name:'高鐵到高雄＋渡輪去澎湖',     price:3000, carbon:120, fun:6, tag:'🌐'},
+    {id:'A3', name:'渡輪（嘉義布袋來回）',         price:1800, carbon:60,  fun:3, tag:'🌱'},
+  ],
+  B: [
+    {id:'B1', name:'海景渡假村（含早餐＋泳池）', price:6000, carbon:30, fun:9, tag:'💎🌐'},
+    {id:'B2', name:'咾咕石老屋民宿（在地文化）', price:4500, carbon:8,  fun:6, tag:'🏝️🏛️'},
+    {id:'B3', name:'青年旅館通鋪（最便宜）',       price:2000, carbon:12, fun:3, tag:'🌐'},
+  ],
+  C: [
+    {id:'C1', name:'海鮮大餐（澎湖海產為主）',     price:5000, carbon:70, fun:9, tag:'🏝️💎'},
+    {id:'C2', name:'在地混搭（漁村小吃＋家常菜）', price:4000, carbon:45, fun:7, tag:'🏝️🏛️'},
+    {id:'C3', name:'蔬食＋在地小農市集',           price:3000, carbon:25, fun:4, tag:'🌱'},
+  ],
+  D: [
+    {id:'D1', name:'跳島之旅（七美／望安）',         price:3000, carbon:45, fun:9,  slots:2, tag:'🏝️🎢'},
+    {id:'D2', name:'玄武岩地質公園導覽',             price:500,  carbon:4,  fun:5,  slots:1, tag:'🏝️🌱🏛️'},
+    {id:'D3', name:'大菓葉柱狀玄武岩＋漁村巡禮',     price:400,  carbon:5,  fun:5,  slots:1, tag:'🏝️🏛️'},
+    {id:'D4', name:'SUP 立式划槳體驗',               price:1200, carbon:3,  fun:8,  slots:1, tag:'🏝️🎢💪'},
+    {id:'D5', name:'海上潛水體驗（看珊瑚）',         price:1800, carbon:15, fun:9,  slots:1, tag:'🏝️🎢💪'},
+    {id:'D6', name:'海邊單車環島（部分島）',         price:300,  carbon:1,  fun:5,  slots:1, tag:'🌱💪'},
+    {id:'D7', name:'馬公老街自由行',                 price:300,  carbon:8,  fun:5,  slots:1, tag:'🌐🏛️'},
+    {id:'D8', name:'淨灘＋海洋教育',                 price:0,    carbon:-20,fun:4,  slots:1, tag:'🏝️🌱➖💪'},
+    {id:'D9', name:'漁村農事體驗（在地小農）',       price:500,  carbon:-10,fun:5,  slots:1, tag:'🏝️🌱➖🏛️💪'},
+    {id:'D10',name:'私人遊艇出海派對',               price:4500, carbon:80, fun:10, slots:1, tag:'🌐🎢💎'},
+    {id:'D11',name:'高空跳傘體驗',                   price:5000, carbon:60, fun:10, slots:1, tag:'🌐🎢💎'},
+  ],
+  N: [
+    {id:'N1', name:'觀音亭夜市（海鮮小吃）',         price:600,  carbon:12, fun:8,  tag:'🏝️🏛️'},
+    {id:'N2', name:'KTV 包廂歡唱',                   price:800,  carbon:18, fun:8,  tag:'🌐🎢'},
+    {id:'N3', name:'七美觀星團（無光害）',           price:400,  carbon:1,  fun:6,  tag:'🏝️🌱🏛️'},
+    {id:'N4', name:'海上花火節觀賞船（4–6 月限定）', price:1500, carbon:25, fun:10, tag:'🏝️🎢💎'},
+    {id:'N5', name:'五星飯店 SPA',                   price:2500, carbon:35, fun:7,  tag:'🌐💎'},
+  ],
+  X: [
+    {id:'X1', name:'全班認養 30 棵樹苗',         price:3000, carbon:-30, fun:2, tag:''},
+    {id:'X2', name:'每人捐款給海洋環保團體',     price:500,  carbon:-10, fun:1, tag:''},
+  ],
+};
+
+const state = {
+  A: null,     // single id
+  B: null,
+  C: null,
+  D: [],       // array of ids (D1 can appear but takes 2 slots)
+  N: [],       // up to 2 ids
+  X: {X1:0, X2:0},  // counts, each 0..2
+  funOverride: {}, // id -> personal fun (1..10) override
+  budget: 'loose',
+};
+
+const BUDGETS = {
+  loose: {price:20000, carbon:200},
+  tight: {price:15000, carbon:150},
+};
+
+// ---------- render ----------
+function fmt(n){ return n.toLocaleString('zh-Hant') }
+
+function renderSingle(cat){
+  const grid = document.getElementById('grid-'+cat);
+  grid.innerHTML='';
+  DATA[cat].forEach(item=>{
+    const el = document.createElement('div');
+    el.className = 'opt' + (state[cat]===item.id?' selected':'');
+    el.innerHTML = `
+      <span class="badge">✓</span>
+      <div class="code">${item.id} ${item.tag||''}</div>
+      <div class="name">${item.name}</div>
+      <div class="meta">
+        <span>💰 ${fmt(item.price)}</span>
+        <span>🌍 ${item.carbon} kg</span>
+        <span>😎 ${item.fun}</span>
+      </div>
+    `;
+    el.onclick = ()=>{
+      state[cat] = state[cat]===item.id ? null : item.id;
+      render();
+    };
+    grid.appendChild(el);
+  });
+}
+
+function renderDay(){
+  const grid = document.getElementById('grid-D');
+  grid.innerHTML='';
+  const usedSlots = state.D.reduce((s,id)=>s + DATA.D.find(x=>x.id===id).slots, 0);
+  DATA.D.forEach(item=>{
+    const selected = state.D.includes(item.id);
+    const remainingSlots = 4 - usedSlots;
+    const wouldExceed = !selected && item.slots > remainingSlots;
+    const el = document.createElement('div');
+    el.className = 'opt' + (selected?' selected':'') + (wouldExceed?' disabled':'');
+    const slotInfo = item.slots===2 ? '<span style="color:#3b82f6;font-weight:600">整天 (×2 時段)</span>' : '<span>半天</span>';
+    el.innerHTML = `
+      <span class="badge">✓</span>
+      <div class="code">${item.id} ${item.tag||''} · ${slotInfo}</div>
+      <div class="name">${item.name}</div>
+      <div class="meta">
+        <span>💰 ${fmt(item.price)}</span>
+        <span>🌍 ${item.carbon} kg</span>
+        <span>😎 ${item.fun}</span>
+      </div>
+    `;
+    el.onclick = ()=>{
+      if (selected){
+        state.D = state.D.filter(x=>x!==item.id);
+      } else {
+        if (wouldExceed) return;
+        state.D.push(item.id);
+      }
+      render();
+    };
+    grid.appendChild(el);
+  });
+}
+
+function renderNight(){
+  const grid = document.getElementById('grid-N');
+  grid.innerHTML='';
+  DATA.N.forEach(item=>{
+    const selected = state.N.includes(item.id);
+    const full = !selected && state.N.length>=2;
+    const el = document.createElement('div');
+    el.className = 'opt' + (selected?' selected':'') + (full?' disabled':'');
+    el.innerHTML = `
+      <span class="badge">✓</span>
+      <div class="code">${item.id} ${item.tag||''}</div>
+      <div class="name">${item.name}</div>
+      <div class="meta">
+        <span>💰 ${fmt(item.price)}</span>
+        <span>🌍 ${item.carbon} kg</span>
+        <span>😎 ${item.fun}</span>
+      </div>
+    `;
+    el.onclick = ()=>{
+      if (selected) state.N = state.N.filter(x=>x!==item.id);
+      else if (!full) state.N.push(item.id);
+      render();
+    };
+    grid.appendChild(el);
+  });
+}
+
+function renderOffset(){
+  const grid = document.getElementById('grid-X');
+  grid.innerHTML='';
+  DATA.X.forEach(item=>{
+    const count = state.X[item.id];
+    const el = document.createElement('div');
+    el.className = 'opt' + (count>0?' selected':'');
+    el.innerHTML = `
+      <span class="badge">${count}</span>
+      <div class="code">${item.id}</div>
+      <div class="name">${item.name}</div>
+      <div class="meta">
+        <span>💰 ${fmt(item.price)}/次</span>
+        <span>🌍 ${item.carbon} kg/次</span>
+        <span>😎 ${item.fun}</span>
+      </div>
+      <div class="count-ctrl">
+        <button data-act="dec">－</button>
+        <span>${count}</span>
+        <button data-act="inc">＋</button>
+        <span style="font-size:.72rem;color:#6b7280;margin-left:6px">(最多 2 次)</span>
+      </div>
+    `;
+    el.querySelector('[data-act="inc"]').onclick = (e)=>{
+      e.stopPropagation();
+      if (state.X[item.id]<2) state.X[item.id]++;
+      render();
+    };
+    el.querySelector('[data-act="dec"]').onclick = (e)=>{
+      e.stopPropagation();
+      if (state.X[item.id]>0) state.X[item.id]--;
+      render();
+    };
+    grid.appendChild(el);
+  });
+}
+
+// ---------- totals ----------
+function compute(){
+  let price=0, carbon=0, funSum=0, funCount=0;
+  const add = (item, mult=1)=>{
+    price += item.price * mult;
+    carbon += item.carbon * mult;
+    funSum += item.fun * mult;
+    funCount += mult;
+  };
+  ['A','B','C'].forEach(cat=>{
+    if (state[cat]){
+      const it = DATA[cat].find(x=>x.id===state[cat]);
+      add(it);
+    }
+  });
+  state.D.forEach(id=>{
+    const it = DATA.D.find(x=>x.id===id);
+    add(it);
+  });
+  state.N.forEach(id=>{
+    const it = DATA.N.find(x=>x.id===id);
+    add(it);
+  });
+  DATA.X.forEach(item=>{
+    const c = state.X[item.id];
+    if (c>0) add(item, c);
+  });
+  return {
+    price, carbon,
+    avgFun: funCount? (funSum/funCount): 0,
+    count: funCount,
+  };
+}
+
+// ---------- schedule ----------
+function renderSchedule(){
+  const slots = ['s-d1-pm','s-d2-am','s-d2-pm','s-d3-am'];
+  slots.forEach(id=>{ const el=document.getElementById(id); el.textContent='—'; el.className='cell'; });
+  document.getElementById('s-d1-ev').textContent='—'; document.getElementById('s-d1-ev').className='cell';
+  document.getElementById('s-d2-ev').textContent='—'; document.getElementById('s-d2-ev').className='cell';
+
+  // place day activities sequentially
+  const order = ['s-d1-pm','s-d2-am','s-d2-pm','s-d3-am'];
+  let i=0;
+  state.D.forEach(id=>{
+    const it = DATA.D.find(x=>x.id===id);
+    if (it.slots===2){
+      // fill two consecutive
+      if (i<=2){
+        const a = document.getElementById(order[i]);
+        const b = document.getElementById(order[i+1]);
+        a.textContent = it.id+' '+it.name; a.className='cell span2';
+        b.textContent = '↑（整天）'; b.className='cell span2';
+        i+=2;
+      }
+    } else {
+      if (i<4){
+        const el = document.getElementById(order[i]);
+        el.textContent = it.id+' '+it.name;
+        el.className='cell filled';
+        i++;
+      }
+    }
+  });
+  // night
+  const nOrder = ['s-d1-ev','s-d2-ev'];
+  state.N.forEach((id,idx)=>{
+    if (idx<2){
+      const it = DATA.N.find(x=>x.id===id);
+      const el = document.getElementById(nOrder[idx]);
+      el.textContent = it.id+' '+it.name;
+      el.className='cell filled';
+    }
+  });
+}
+
+// ---------- validation ----------
+function validate(){
+  const errs=[];
+  if (!state.A) errs.push({type:'warn',msg:'尚未選擇交通'});
+  if (!state.B) errs.push({type:'warn',msg:'尚未選擇住宿'});
+  if (!state.C) errs.push({type:'warn',msg:'尚未選擇餐食'});
+  const used = state.D.reduce((s,id)=>s + DATA.D.find(x=>x.id===id).slots, 0);
+  if (used<4) errs.push({type:'warn',msg:`白天還缺 ${4-used} 個時段`});
+  if (used>4) errs.push({type:'bad', msg:`白天時段超過上限（${used}/4）`});
+  if (state.N.length<2) errs.push({type:'warn',msg:`夜間還缺 ${2-state.N.length} 個活動`});
+  return errs;
+}
+
+// ---------- main render ----------
+function render(){
+  renderSingle('A'); renderSingle('B'); renderSingle('C');
+  renderDay(); renderNight(); renderOffset();
+  renderSchedule();
+
+  const t = compute();
+  const lim = BUDGETS[state.budget];
+
+  document.getElementById('v-price').textContent = fmt(t.price);
+  document.getElementById('v-carbon').textContent = t.carbon;
+  document.getElementById('v-fun').textContent = t.avgFun.toFixed(1);
+  document.getElementById('v-count').textContent = t.count;
+  document.getElementById('limit-price').textContent = fmt(lim.price);
+  document.getElementById('limit-carbon').textContent = lim.carbon;
+
+  const pPct = Math.min(100, (t.price/lim.price)*100);
+  const cPct = Math.min(100, (Math.max(0,t.carbon)/lim.carbon)*100);
+  document.getElementById('bar-price').style.width = pPct+'%';
+  document.getElementById('bar-carbon').style.width = cPct+'%';
+  document.getElementById('bar-fun').style.width = (t.avgFun*10)+'%';
+
+  document.getElementById('stat-price').classList.toggle('over', t.price>lim.price);
+  document.getElementById('stat-carbon').classList.toggle('over', t.carbon>lim.carbon);
+
+  // pills
+  const pillA = document.getElementById('pill-A');
+  pillA.textContent = state.A? '✓ 已選 '+state.A : '必選 1 項';
+  pillA.className = 'pill ' + (state.A?'ok':'');
+  const pillB = document.getElementById('pill-B');
+  pillB.textContent = state.B? '✓ 已選 '+state.B : '必選 1 項';
+  pillB.className = 'pill ' + (state.B?'ok':'');
+  const pillC = document.getElementById('pill-C');
+  pillC.textContent = state.C? '✓ 已選 '+state.C : '必選 1 項';
+  pillC.className = 'pill ' + (state.C?'ok':'');
+  const usedD = state.D.reduce((s,id)=>s + DATA.D.find(x=>x.id===id).slots, 0);
+  const pillD = document.getElementById('pill-D');
+  pillD.textContent = `白天時段 ${usedD} / 4`;
+  pillD.className = 'pill ' + (usedD===4?'ok':(usedD>4?'bad':''));
+  const pillN = document.getElementById('pill-N');
+  pillN.textContent = `夜間 ${state.N.length} / 2`;
+  pillN.className = 'pill ' + (state.N.length===2?'ok':'');
+
+  // errors
+  const errBox = document.getElementById('errors');
+  const errs = validate();
+  if (errs.length===0 && t.price<=lim.price && t.carbon<=lim.carbon){
+    errBox.innerHTML = `<div class="err ok">🎉 行程完成！費用 ${fmt(t.price)} 元、碳排 ${t.carbon} kg、平均爽度 ${t.avgFun.toFixed(1)}　—— 通過 ${state.budget==='loose'?'寬鬆':'緊縮'}版預算</div>`;
+  } else {
+    let html = '';
+    if (t.price>lim.price) html += `<div class="err bad">💰 費用超支 ${fmt(t.price-lim.price)} 元</div>`;
+    if (t.carbon>lim.carbon) html += `<div class="err bad">🌍 碳排超出 ${t.carbon-lim.carbon} kg</div>`;
+    errs.forEach(e=>{ html += `<div class="err ${e.type==='bad'?'bad':''}">⚠️ ${e.msg}</div>`; });
+    errBox.innerHTML = html;
+  }
+}
+
+// ---------- events ----------
+document.querySelectorAll('input[name="budget"]').forEach(r=>{
+  r.addEventListener('change', e=>{ state.budget = e.target.value; render(); });
+});
+document.getElementById('reset-btn').addEventListener('click', ()=>{
+  if (!confirm('確定要清空所有選擇嗎？')) return;
+  state.A=null; state.B=null; state.C=null;
+  state.D=[]; state.N=[];
+  state.X={X1:0,X2:0};
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
